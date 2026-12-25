@@ -468,7 +468,7 @@ const fetchDashboardData = async () => {
   if (!token.value) return;
   isLoading.value = true;
   try {
-    const res = await axios.get('http://localhost:5000/api/admin/dashboard', getAuthHeaders());
+    const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/admin/dashboard', getAuthHeaders());
     stats.value = res.data.stats || stats.value;
     staff.value = res.data.staff || [];
     roles.value = res.data.roles || [];
@@ -485,7 +485,7 @@ const fetchDashboardData = async () => {
 const submitNewStaff = async () => {
   isSubmittingStaff.value = true;
   try {
-    await axios.post('http://localhost:5000/api/admin/staff', staffForm.value, getAuthHeaders());
+    await axios.post('https://clinic-pro-r0a7.onrender.com/api/admin/staff', staffForm.value, getAuthHeaders());
     alert('تم إنشاء حساب الموظف بنجاح!');
     showStaffModal.value = false;
     staffForm.value = { firstName: '', lastName: '', phoneNo: '', email: '', username: '', password: '', roleId: '' };
@@ -501,7 +501,7 @@ const submitNewStaff = async () => {
 const handleDeleteStaff = async (member) => {
   if (!confirm(`هل أنت متأكد من حذف حساب "${member.firstname} ${member.lastname}" (${member.username})؟`)) return;
   try {
-    await axios.delete(`http://localhost:5000/api/admin/staff/${member.userid}`, getAuthHeaders());
+    await axios.delete(`https://clinic-pro-r0a7.onrender.com/api/admin/staff/${member.userid}`, getAuthHeaders());
     alert('تم حذف الموظف بنجاح.');
     await fetchDashboardData();
   } catch (err) {

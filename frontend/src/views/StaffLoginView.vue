@@ -70,7 +70,7 @@
         errorMessage.value = '';
 
         try{
-            const res = await axios.post('http://localhost:5000/api/auth/login', loginForm.value);
+            const res = await axios.post('https://clinic-pro-r0a7.onrender.com/api/auth/login', loginForm.value);
             const userRole = res.data.user.role;
             if(userRole === 'Patient') {
                 errorMessage.value = 'Access Denied. This portal is for the  clinic staff only.';

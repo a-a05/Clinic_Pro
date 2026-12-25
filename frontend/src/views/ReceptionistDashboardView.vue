@@ -773,7 +773,7 @@ const fetchAppointments = async () => {
   if (!token.value) return;
   isLoading.value = true;
   try {
-    const res = await axios.get('http://localhost:5000/api/appointments', getAuthHeaders());
+    const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/appointments', getAuthHeaders());
     appointments.value = res.data || [];
   } catch (err) {
     console.error('Error fetching appointments:', err);
@@ -786,7 +786,7 @@ const fetchPatients = async () => {
   if (!token.value) return;
   isLoading.value = true;
   try {
-    const res = await axios.get('http://localhost:5000/api/patients', getAuthHeaders());
+    const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/patients', getAuthHeaders());
     patients.value = res.data || [];
   } catch (err) {
     console.error('Error fetching patients:', err);
@@ -799,7 +799,7 @@ const fetchInvoices = async () => {
   if (!token.value) return;
   isLoading.value = true;
   try {
-    const res = await axios.get('http://localhost:5000/api/invoices', getAuthHeaders());
+    const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/invoices', getAuthHeaders());
     invoices.value = res.data?.invoices || [];
   } catch (err) {
     console.error('Error fetching invoices:', err);
@@ -825,7 +825,7 @@ const openPaymentModal = (inv) => {
 
 const submitPayment = async () => {
   try {
-    await axios.post('http://localhost:5000/api/invoices/payment', {
+    await axios.post('https://clinic-pro-r0a7.onrender.com/api/invoices/payment', {
       invoiceId: selectedInvoice.value.invoiceid,
       amount: parseFloat(paymentForm.value.amount),
       method: paymentForm.value.method
@@ -849,7 +849,7 @@ const fetchAvailableSlots = async () => {
   availableSlotsData.value = [];
 
   try {
-    const res = await axios.get(`http://localhost:5000/api/appointments/available-slots?date=${appointmentForm.value.appointmentDate}`, getAuthHeaders());
+    const res = await axios.get(`https://clinic-pro-r0a7.onrender.com/api/appointments/available-slots?date=${appointmentForm.value.appointmentDate}`, getAuthHeaders());
     availableSlotsData.value = res.data.availableSlots || [];
   } catch (err) {
     console.error('Error fetching available slots:', err);
@@ -878,7 +878,7 @@ const findPatientByPhone = () => {
 
 const submitNewPatient = async () => {
   try {
-    const res = await axios.post('http://localhost:5000/api/patients/add', patientForm.value, getAuthHeaders());
+    const res = await axios.post('https://clinic-pro-r0a7.onrender.com/api/patients/add', patientForm.value, getAuthHeaders());
     if (res.data.autoAccount) {
         alert(`تم إضافة المريض بنجاح!\n\nتم إنشاء حساب تلقائي للمريض:\nاسم المستخدم: ${res.data.autoAccount.username}\nكلمة المرور: ${res.data.autoAccount.password}\n\nالرجاء تزويد المريض بهذه البيانات.`);
     } else {
@@ -910,7 +910,7 @@ const submitNewAppointment = async () => {
       appointmentStatus: 'Scheduled'
     };
 
-    await axios.post('http://localhost:5000/api/appointments/add', payload, getAuthHeaders());
+    await axios.post('https://clinic-pro-r0a7.onrender.com/api/appointments/add', payload, getAuthHeaders());
     alert('تم حجز الموعد بنجاح!');
     showAppointmentModal.value = false;
     appointmentForm.value = { patientId: '', doctorUserId: '', appointmentDate: '', startTime: '', reason: '' };
@@ -929,7 +929,7 @@ const handleCheckIn = async (appointmentId) => {
   
   try {
     await axios.post(
-      'http://localhost:5000/api/visits/check-in', 
+      'https://clinic-pro-r0a7.onrender.com/api/visits/check-in', 
       { appointmentId }, 
       getAuthHeaders()
     );
@@ -944,7 +944,7 @@ const handleCheckIn = async (appointmentId) => {
 const cancelAppointment = async (appointmentId) => {
     if (!confirm('هل أنت متأكد من إلغاء هذا الموعد نهائياً؟')) return;
     try {
-        await axios.put(`http://localhost:5000/api/appointments/${appointmentId}/cancel`, {}, getAuthHeaders());
+        await axios.put(`https://clinic-pro-r0a7.onrender.com/api/appointments/${appointmentId}/cancel`, {}, getAuthHeaders());
         alert('تم إلغاء الموعد بنجاح.');
         await fetchAppointments();
     } catch (err) {
@@ -966,7 +966,7 @@ const fetchRescheduleSlots = async () => {
     rescheduleForm.value.newTime = '';
     
     try {
-        const res = await axios.get(`http://localhost:5000/api/appointments/available-slots?date=${rescheduleForm.value.newDate}`, getAuthHeaders());
+        const res = await axios.get(`https://clinic-pro-r0a7.onrender.com/api/appointments/available-slots?date=${rescheduleForm.value.newDate}`, getAuthHeaders());
         
         const doctorSlots = res.data.availableSlots.find(d => d.doctorId === appointmentToReschedule.value.doctoruserid);
         availableRescheduleSlots.value = doctorSlots ? doctorSlots.freeSlots : [];
@@ -985,7 +985,7 @@ const submitReschedule = async () => {
         return;
     }
     try {
-        await axios.put(`http://localhost:5000/api/appointments/${appointmentToReschedule.value.appointmentid}/reschedule`, {
+        await axios.put(`https://clinic-pro-r0a7.onrender.com/api/appointments/${appointmentToReschedule.value.appointmentid}/reschedule`, {
             newDate: rescheduleForm.value.newDate,
             newTime: rescheduleForm.value.newTime
         }, getAuthHeaders());

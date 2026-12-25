@@ -139,7 +139,7 @@ const handleRecovery = async () => {
   successMessage.value = '';
 
   try {
-    await axios.post('http://localhost:5000/api/auth/forgot-credentials', {
+    await axios.post('https://clinic-pro-r0a7.onrender.com/api/auth/forgot-credentials', {
       identifier: identifier.value
     });
     successMessage.value = 'OTP sent successfully to your email!';
@@ -165,7 +165,7 @@ const handleVerify = async () => {
   successMessage.value = '';
 
   try {
-    const response = await axios.post('http://localhost:5000/api/auth/verify-otp', {
+    const response = await axios.post('https://clinic-pro-r0a7.onrender.com/api/auth/verify-otp', {
       identifier: identifier.value,
       otpCode: otpCode.value
     });
@@ -196,7 +196,7 @@ const handleVerify = async () => {
 const fetchUsername = async () => {
   isLoading.value = true;
   try {
-    const response = await axios.post('http://localhost:5000/api/auth/recover-username', {
+    const response = await axios.post('https://clinic-pro-r0a7.onrender.com/api/auth/recover-username', {
       resetToken: resetToken.value
     });
     recoveredUsername.value = response.data.username;
@@ -219,7 +219,7 @@ const handleResetPassword = async () => {
   successMessage.value = '';
 
   try {
-    await axios.post('http://localhost:5000/api/auth/reset-password', {
+    await axios.post('https://clinic-pro-r0a7.onrender.com/api/auth/reset-password', {
       resetToken: resetToken.value,
       newPassword: newPassword.value
     });

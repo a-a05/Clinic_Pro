@@ -366,7 +366,7 @@ const fetchAppointments = async () => {
   if (!token.value) return;
   isLoading.value = true;
   try {
-    const res = await axios.get('http://localhost:5000/api/appointments', getAuthHeaders());
+    const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/appointments', getAuthHeaders());
     console.log("🔥 البيانات اللي رجعت للدكتور من الباك إند:", res.data);
     appointments.value = res.data || [];
   } catch (err) {
@@ -382,7 +382,7 @@ const fetchDoctorPlans = async () => {
   }
   isLoadingPlans.value = true;
   try {
-    const res = await axios.get('http://localhost:5000/api/treatments/doctor', getAuthHeaders());
+    const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/treatments/doctor', getAuthHeaders());
     doctorPlans.value = res.data?.plans || [];
   }catch(err) {
     console.error('Error fetching doctor plans: ', err);
@@ -407,7 +407,7 @@ const startSession = async (app) => {
     return;
   }
   try {
-    await axios.put(`http://localhost:5000/api/visits/${app.visitid}/status`, { status: 'Started' }, getAuthHeaders());
+    await axios.put(`https://clinic-pro-r0a7.onrender.com/api/visits/${app.visitid}/status`, { status: 'Started' }, getAuthHeaders());
     activeSession.value = app;
     visitNoteText.value = '';
     currentTreatmentPlanId.value = null;
@@ -428,7 +428,7 @@ const resumeSession = (app) => {
 const endSession = async () => {
   if (!confirm('هل أنت متأكد من إنهاء الجلسة الطبية؟')) return;
   try {
-    await axios.put(`http://localhost:5000/api/visits/${activeSession.value.visitid}/status`, { status: 'Ended' }, getAuthHeaders());
+    await axios.put(`https://clinic-pro-r0a7.onrender.com/api/visits/${activeSession.value.visitid}/status`, { status: 'Ended' }, getAuthHeaders());
     alert('تم إنهاء الجلسة بنجاح.');
     activeSession.value = null;
     visitNoteText.value = '';
@@ -446,7 +446,7 @@ const saveVisitNote = async () => {
     return;
   }
   try {
-    await axios.post('http://localhost:5000/api/visits/note', {
+    await axios.post('https://clinic-pro-r0a7.onrender.com/api/visits/note', {
       visitId: activeSession.value.visitid,
       noteText: visitNoteText.value
     }, getAuthHeaders());
@@ -465,7 +465,7 @@ const createNewPlan = async () => {
     alert('الرجاء إدخال اسم الخطة.'); return;
   }
   try {
-    const res = await axios.post('http://localhost:5000/api/treatments/plan', {
+    const res = await axios.post('https://clinic-pro-r0a7.onrender.com/api/treatments/plan', {
       patientId: activeSession.value.patientid,
       planName: newPlanForm.value.planName,
       planStatus: 'Active'
@@ -483,7 +483,7 @@ const addProcedureToPlan = async () => {
     alert('الرجاء تعبئة اسم الإجراء والتكلفة.'); return;
   }
   try {
-    await axios.post('http://localhost:5000/api/treatments/item', {
+    await axios.post('https://clinic-pro-r0a7.onrender.com/api/treatments/item', {
       planId: currentTreatmentPlanId.value,
       procedureName: newProcedureForm.value.procedureName,
       toothNumber: newProcedureForm.value.toothNumber,

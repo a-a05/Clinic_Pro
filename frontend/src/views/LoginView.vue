@@ -65,7 +65,7 @@
     isLoading.value = true;
     errorMessage.value = '';
     try {
-      const response = await axios.post('http://localhost:5000/api/auth/login', {
+      const response = await axios.post('https://clinic-pro-r0a7.onrender.com/api/auth/login', {
         username: username.value,
         password: password.value
       });

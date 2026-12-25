@@ -462,7 +462,7 @@ const lookupGuestAppointment = async () => {
   guestAppointment.value = null;
   isLookingUpGuest.value = true;
   try {
-    const res = await axios.post('http://localhost:5000/api/appointments/guest-lookup', {
+    const res = await axios.post('https://clinic-pro-r0a7.onrender.com/api/appointments/guest-lookup', {
       appointmentId: guestLookupForm.value.appointmentId,
       phoneNo: guestLookupForm.value.phoneNo
     });
@@ -523,7 +523,7 @@ const sendMessage = async () => {
   await scrollToBottom();
 
   try {
-    const response = await axios.post('http://localhost:5000/api/chat', {
+    const response = await axios.post('https://clinic-pro-r0a7.onrender.com/api/chat', {
       userId: isLoggedIn.value ? currentUser.value.userId : null,
       history: geminiHistory.value,
       message: text
@@ -554,13 +554,13 @@ const switchTab = async (tabName) => {
   isLoadingData.value = true;
   try {
     if (tabName === 'appointments') {
-      const res = await axios.get('http://localhost:5000/api/appointments', getAuthHeaders());
+      const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/appointments', getAuthHeaders());
       appointments.value = res.data || [];
     } else if (tabName === 'records' && currentUser.value?.userId) {
-      const res = await axios.get(`http://localhost:5000/api/treatments/patient/${currentUser.value.userId}`, getAuthHeaders());
+      const res = await axios.get(`https://clinic-pro-r0a7.onrender.com/api/treatments/patient/${currentUser.value.userId}`, getAuthHeaders());
       treatmentPlans.value = res.data?.plans || [];
     } else if (tabName === 'invoices') {
-      const res = await axios.get('http://localhost:5000/api/invoices', getAuthHeaders());
+      const res = await axios.get('https://clinic-pro-r0a7.onrender.com/api/invoices', getAuthHeaders());
       invoices.value = res.data?.invoices || [];
     }
   } catch (err) {
@@ -573,7 +573,7 @@ const switchTab = async (tabName) => {
 const cancelAppointment = async (id) => {
   if (!confirm('هل أنت متأكد من رغبتك في إلغاء الموعد؟')) return;
   try {
-    await axios.put(`http://localhost:5000/api/appointments/${id}/cancel`, {}, getAuthHeaders());
+    await axios.put(`https://clinic-pro-r0a7.onrender.com/api/appointments/${id}/cancel`, {}, getAuthHeaders());
     alert('تم إلغاء الموعد بنجاح.');
     await switchTab('appointments');
   } catch (err) {
@@ -593,7 +593,7 @@ const fetchRescheduleSlots = async () => {
   isFetchingRescheduleSlots.value = true;
   rescheduleForm.value.newTime = '';
   try {
-    const res = await axios.get(`http://localhost:5000/api/appointments/available-slots?date=${rescheduleForm.value.newDate}`, getAuthHeaders());
+    const res = await axios.get(`https://clinic-pro-r0a7.onrender.com/api/appointments/available-slots?date=${rescheduleForm.value.newDate}`, getAuthHeaders());
     const docId = appointmentToReschedule.value.doctoruserid;
     const docData = res.data.availableSlots.find(d => d.doctorId === docId);
     availableRescheduleSlots.value = docData ? docData.freeSlots : [];
@@ -606,7 +606,7 @@ const fetchRescheduleSlots = async () => {
 
 const submitReschedule = async () => {
   try {
-    await axios.put(`http://localhost:5000/api/appointments/${appointmentToReschedule.value.appointmentid}/reschedule`, {
+    await axios.put(`https://clinic-pro-r0a7.onrender.com/api/appointments/${appointmentToReschedule.value.appointmentid}/reschedule`, {
       newDate: rescheduleForm.value.newDate,
       newTime: rescheduleForm.value.newTime
     }, getAuthHeaders());

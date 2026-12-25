@@ -88,7 +88,7 @@
         successMessage.value = '';
 
         try {
-            const response = await axios.post('http://localhost:5000/api/auth/register-online', form.value);
+            const response = await axios.post('https://clinic-pro-r0a7.onrender.com/api/auth/register-online', form.value);
 
             successMessage.value = 'Account created successfully! Redirecting to login...';
 
