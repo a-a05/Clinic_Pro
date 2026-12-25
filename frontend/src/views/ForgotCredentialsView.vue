@@ -75,7 +75,7 @@
               <span class="label">Your Username is:</span>
               <strong>{{ recoveredUsername }}</strong>
             </div>
-            <button @click="router.push('/')" class="login-btn mt-3">Proceed to Login</button>
+            <button @click="router.push('/login')" class="login-btn mt-3">Proceed to Login</button>
           </div>
           <p v-if="errorMessage" class="error-msg">{{ errorMessage }}</p>
         </div>
@@ -99,7 +99,7 @@
 
         <!-- رابط الرجوع للـ Login موجود بكل الخطوات -->
         <div class="auth-links" v-if="step !== 3 || (step === 3 && intention === 'password')">
-          <p>Remembered your details? <router-link to="/">Login here</router-link></p>
+          <p>Remembered your details? <router-link to="/login">Login here</router-link></p>
         </div>
 
       </div>
@@ -226,7 +226,7 @@ const handleResetPassword = async () => {
     successMessage.value = 'Password reset successfully! Redirecting...';
     
     setTimeout(() => {
-      router.push('/'); 
+      router.push('/login'); 
     }, 2000);
   } catch (error) {
     if (error.response && error.response.data) {

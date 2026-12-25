@@ -73,9 +73,17 @@ const query = `
             LEFT JOIN TreatmentPlanItems tpi ON tp.TreatmentPlanID = tpi.TreatmentPlanID
             JOIN Patients pat ON tp.PatientID = pat.PatientID
             JOIN Users u ON pat.PersonID = u.PersonID
-            WHERE tp.PatientID::text = $1 
-               OR u.UserID::text = $1
-               OR (pat.PatientID = (SELECT pat2.PatientID FROM Patients pat2 JOIN Users u2 ON pat2.PersonID = u2.PersonID WHERE u2.UserID = $2))
+            WHERE (
+                tp.PatientID::text = $1
+                OR u.UserID::text = $1
+                OR pat.PatientID = (SELECT PatientID FROM Patients pat2 JOIN Users u2 ON pat2.PersonID = u2.PersonID WHERE u2.UserID = $2)
+            )
+            AND tp.PlanStatus NOT IN ('Completed', 'Cancelled')
+            AND EXISTS (
+                SELECT 1 FROM Appointments a
+                WHERE a.PatientID = tp.PatientID
+                  AND a.AppointmentStatus IN ('Scheduled', 'Checked-In', 'In Progress')
+            )
             GROUP BY tp.TreatmentPlanID
             ORDER BY tp.CreatedDate DESC;
         `;
@@ -93,5 +101,49 @@ const query = `
         res.status(500).json({
             error: 'An error occurred while retrieving the treatment plans!'
         });
+    }
+};
+
+export const getDoctorTreatmentPlans = async (req, res) => {
+    try {
+        const doctorUserId = req.user.userId;
+        const query = `
+            SELECT
+                tp.TreatmentPlanID,
+                tp.PatientID,
+                tp.PlanName,
+                tp.PlanStatus,
+                tp.CreatedDate,
+                COALESCE(
+                    json_agg(
+                        json_build_object(
+                            'planItemId', tpi.PlanItemID,
+                            'procedureName', tpi.ProcedureName,
+                            'toothNumber', tpi.ToothNumber,
+                            'estimatedCost', tpi.EstimatedCost,
+                            'itemStatus', tpi.ItemStatus
+                        )
+                    )FILTER (WHERE tpi.PlanItemID IS NOT NULL), '[]'
+                )as Items
+            FROM TreatmentPlans tp
+            LEFT JOIN TreatmentPlanItems tpi ON tp.TreatmentPlanID = tpi.TreatmentPlanID
+            WHERE tp.CreatedByUserID = $1
+            AND tp.planStatus NOT IN ('Completed', 'Cancelled')
+            GROUP BY tp.TreatmentPlanID
+            ORDER BY tp.CreatedDate DESC;
+        `;
+
+        const plans = await pool.query(query, [doctorUserId]);
+
+        res.status(200).json({
+            message: 'Treatment plans retrieved successfully',
+            count: plans.rowCount,
+            plans: plans.rows
+        });
+    }catch(err) {
+        console.error(err.message);
+        res.status(500).json({
+            error: 'An error occurred while retrieving the treatment plans!'
+        })
     }
 };

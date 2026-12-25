@@ -40,67 +40,58 @@
         <div class="auth-links">
           <p><router-link to="/forgot-credentials">Forgot Username or Password?</router-link></p>
           <p>Don't have an account yet? <router-link to="/register">Create an account</router-link></p>
+          <p><router-link to="/">← Continue as Guest</router-link></p>
         </div>
-        
       </div>
     </div>
-
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import axios from 'axios';
-import { useRouter } from 'vue-router';
+  import { ref } from 'vue';
+  import axios from 'axios';
+  import { useRouter } from 'vue-router';
 
-const username = ref('');
-const password = ref('');
-const errorMessage = ref('');
-const isLoading = ref(false);
-const router = useRouter();
+  const username = ref('');
+  const password = ref('');
+  const errorMessage = ref('');
+  const isLoading = ref(false);
+  const router = useRouter();
 
-const handleLogin = async () => {
-    if (!username.value || !password.value) {
-        return;
+  const handleLogin = async () => {
+    if (!username.value || !password.value){
+      return;
     }
-
     isLoading.value = true;
     errorMessage.value = '';
-
     try {
-        const response = await axios.post('http://localhost:5000/api/auth/login', {
-            username: username.value,
-            password: password.value
-        });
+      const response = await axios.post('http://localhost:5000/api/auth/login', {
+        username: username.value,
+        password: password.value
+      });
+      const { token, user } = response.data;
+      const role = user?.role?.toLowerCase() || '';
 
-        const { token, user } = response.data;
-
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(user));
-
-        const role = user?.role?.toLowerCase() || '';
-
-        if(role === 'patient') {
-            router.push('/patient-portal');
-        }else if(role === 'doctor') {
-            router.push('/doctor-dashboard');
-        }else if(role === 'receptionist') {
-            router.push('/reception-dashboard');
-        }else if (role === 'administrator') {
-            router.push('/admin-dashboard');
-        }else {
-            router.push('/');
-        }
-    } catch (error) {
-        if (error.response && error.response.data) {
-            errorMessage.value = error.response.data.error || error.response.data.message;
-        }else {
-            errorMessage.value = 'An error occurred while logging in. Please try again';
-        }
-    } finally {
+      if(role !== 'patient') {
+        errorMessage.value = 'Please use the staff portal to login!';
         isLoading.value = false;
+        return;
+      }
+
+      sessionStorage.setItem('token', token);
+      sessionStorage.setItem('user', JSON.stringify(user));
+      router.push('/');
+
+    }catch(error) {
+      if(error.response && error.response.data) {
+        errorMessage.value = error.response.data.error || error.response.data.message;
+      }else {
+        errorMessage.value = 'An error occurred while logging you in. Please try again';
+      }
+    }finally {
+      isLoading.value = false;
     }
-}
+  }
 </script>
 
 <style scoped>

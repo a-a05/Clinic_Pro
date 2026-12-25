@@ -56,7 +56,8 @@
           </button>
         </form>
         <div class="auth-links">
-          <p>Already have an account? <router-link to="/">Login</router-link></p>
+          <p>Already have an account? <router-link to="/login">Login</router-link></p>
+          <p><router-link to="/">← Continue as Guest</router-link></p>
         </div>
       </div>
     </div>
@@ -95,7 +96,7 @@
                 try{
                     router.push({name: 'login'});
                 }catch(e){
-                    window.location.href = '/';
+                    window.location.href = '/login';
                 }
             }, 2000);
 

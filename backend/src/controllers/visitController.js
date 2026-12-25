@@ -17,6 +17,13 @@ export const addVisit = async (req, res) => {
             [appointmentId]
         );
 
+        await pool.query(
+            `UPDATE Appointments 
+             SET AppointmentStatus = 'Checked-In'
+             WHERE AppointmentID = $1`,
+             [appointmentId]
+        )
+
         res.status(201).json({
             message: 'Patient checked in successfully!',
             visit: newVisit.rows[0]
@@ -54,6 +61,60 @@ export const updateVisitStatus = async (req, res) => {
             return res.status(404).json({
                 error: 'the Visit is not found!'
             });
+        }
+
+        const newAppStatus = status === 'Started' ? 'In Progress' : 'Completed';
+        await pool.query(
+            `UPDATE Appointments SET AppointmentStatus = $1
+             WHERE AppointmentID = (SELECT AppointmentID FROM Visits WHERE VisitID = $2)`,
+             [newAppStatus, visitId]
+        );
+
+        if (status === 'Ended') {
+            const patientRes = await pool.query(
+                `SELECT a.PatientID
+                 FROM Appointments a
+                 JOIN Visits v ON a.AppointmentID = v.AppointmentID
+                 WHERE v.VisitID = $1`,
+                 [visitId]
+            );
+
+            if (patientRes.rows.length > 0) {
+                const patientId = patientRes.rows[0].patientid;
+                const totalRes = await pool.query(
+                    `SELECT COALESCE(SUM(tpi.EstimatedCost), 0) AS total
+                     FROM TreatmentPlans tp
+                     JOIN TreatmentPlanItems tpi ON tp.TreatmentPlanID = tpi.TreatmentPlanID
+                     WHERE tp.PatientID = $1
+                     AND tp.PlanStatus NOT IN ('Completed', 'Cancelled')`,
+                     [patientId]
+                );
+
+                const totalAmount = parseFloat(totalRes.rows[0].total) || 0;
+                const existingInv = await pool.query(
+                    `SELECT InvoiceID
+                     FROM Invoices
+                     WHERE VisitID = $1`,
+                     [visitId]
+                );
+
+                if (totalAmount > 0 && existingInv.rows.length === 0) {
+                    const invoiceNumber = `INV-${Date.now()}`;
+                    await pool.query(
+                        `INSERT INTO Invoices (PatientID, VisitID, CreatedByUserID, InvoiceNumber, TotalAmount, InvoiceStatus)
+                         VALUES ($1, $2, $3, $4, $5, 'Unpaid')`,
+                         [patientId, visitId, req.user.userId, invoiceNumber, totalAmount]
+                    );
+                }
+
+                await pool.query(
+                    `UPDATE TreatmentPlans
+                     SET PlanStatus = 'Completed'
+                     WHERE PatientID = $1
+                     AND PlanStatus NOT IN ('Completed', 'Cancelled')`,
+                     [patientId]
+                );
+            }
         }
 
         res.status(200).json({

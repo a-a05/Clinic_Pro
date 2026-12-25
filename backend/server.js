@@ -9,6 +9,7 @@ import visitRoutes from './src/routes/visitRoutes.js';
 import treatmentRoutes from './src/routes/treatmentRoutes.js';
 import invoiceRoutes from './src/routes/invoiceRoutes.js';
 import chatRoutes from './src/routes/chatRoutes.js';
+import adminRoutes from './src/routes/adminRoutes.js';
 
 dotenv.config();
 
@@ -23,6 +24,7 @@ app.use('/api/visits', visitRoutes);
 app.use('/api/treatments', treatmentRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.get('/', (req, res) => {
     res.json({

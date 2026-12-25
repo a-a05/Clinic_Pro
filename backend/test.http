@@ -54,10 +54,9 @@ Content-Type: application/json
 ### ==========================================
 @baseUrl = http://localhost:5000/api
 
-@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjMsInJvbGVJZCI6MSwiaWF0IjoxNzkzOTg4NjU1LCJleHAiOjE3OTQwNzUwNTV9.3VD0ljGEVhrbMzc00P43e0fj1OWTgM3vO5cVBbqakkE
-@doctorToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsInJvbGVJZCI6MiwiaWF0IjoxNzkzOTg4NTU5LCJleHAiOjE3OTQwNzQ5NTl9.94c8xM935MIEt5ShurclhgVT2qR0jBX7uwlPsEa_GWo
-@recToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjQsInJvbGVJZCI6MywiaWF0IjoxNzkzOTg4Njk3LCJleHAiOjE3OTQwNzUwOTd9.acovJBLEoSz8NrjH290s7sQS296eY-dgQd1hPHeWB3k
-
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjMsInJvbGVJZCI6MSwiaWF0IjoxNzk0MjM0ODM2LCJleHAiOjE3OTQzMjEyMzZ9.XGC4wA7QxZD2O_fQlBv1awZrSgyDpOsM0vhMt4f2WPg
+@doctorToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsInJvbGVJZCI6MiwiaWF0IjoxNzk0MjM0ODY3LCJleHAiOjE3OTQzMjEyNjd9.KptZx1tSoqpdnK4jXhejwLVI36CM7_CBy39-52cF70U
+@recToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjQsInJvbGVJZCI6MywiaWF0IjoxNzk0NTgzNzE5LCJleHAiOjE3OTQ2NzAxMTl9.6M4vNqrerTyOznSFWYQfW0UMIqxkZMx0ihA8TQXFHJY
 
 ### ==========================================
 ### المرحلة 2: إدارة المرضى (Patients)
@@ -135,11 +134,11 @@ Content-Type: application/json
 Authorization: Bearer {{recToken}}
 
 {
-    "appointmentId": 1
+    "appointmentId": 2
 }
 
 ### ب. إدخال المريض للطبيب (Started) - الاستقبال أو الطبيب
-PUT {{baseUrl}}/visits/1/status
+PUT {{baseUrl}}/visits/2/status
 Content-Type: application/json
 Authorization: Bearer {{recToken}}
 
@@ -158,7 +157,7 @@ Authorization: Bearer {{doctorToken}}
 }
 
 ### د. إنهاء الجلسة (Ended) - الدكتور أو الاستقبال
-PUT {{baseUrl}}/visits/1/status
+PUT {{baseUrl}}/visits/2/status
 Content-Type: application/json
 Authorization: Bearer {{doctorToken}}
 
@@ -177,7 +176,7 @@ Authorization: Bearer {{doctorToken}}
 
 {
     "patientId": 1,
-    "planName": "General Checkup and Fillings",
+    "planName": "Gum healing",
     "planStatus": "Active"
 }
 
@@ -187,10 +186,10 @@ Content-Type: application/json
 Authorization: Bearer {{doctorToken}}
 
 {
-    "planId": 1,
-    "procedureName": "Composite Filling",
-    "toothNumber": "46",
-    "estimatedCost": 50.00,
+    "planId": 3,
+    "procedureName": "Gum healing",
+    "toothNumber": "-",
+    "estimatedCost": 40.00,
     "itemStatus": "Planned"
 }
 
@@ -209,8 +208,8 @@ Authorization: Bearer {{recToken}}
 
 {
     "patientId": 1,
-    "visitId": 1,
-    "totalAmount": 70.00,
+    "visitId": 2,
+    "totalAmount": 60.00,
     "invoiceStatus": "Unpaid"
 }
 
@@ -220,8 +219,8 @@ Content-Type: application/json
 Authorization: Bearer {{recToken}}
 
 {
-    "invoiceId": 1,
-    "amount": 70.00,
+    "invoiceId": 2,
+    "amount": 60.00,
     "method": "Cash"
 }
 
@@ -301,3 +300,17 @@ Content-Type: application/json
 
 ### Test Get Available Slots after booking
 GET http://localhost:5000/api/appointments/available-slots?date=2026-11-05
+
+### د. إلغاء الموعد (Cancel) - صلاحية الاستقبال
+PUT {{baseUrl}}/appointments/4/cancel
+Authorization: Bearer {{recToken}}
+
+### هـ. إعادة جدولة الموعد (Reschedule) - صلاحية الاستقبال
+PUT {{baseUrl}}/appointments/3/reschedule
+Content-Type: application/json
+Authorization: Bearer {{recToken}}
+
+{
+  "newDate": "2026-11-20",
+  "newTime": "14:00"
+}

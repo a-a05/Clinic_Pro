@@ -30,11 +30,57 @@ export const addPayment = async (req, res) => {
         const { invoiceId, amount, method } = req.body;
         const receivedByUserId = req.user.userId;
 
+        const invoiceQuery = await pool.query(
+            `SELECT TotalAmount,
+                    (SELECT COALESCE(SUM(Amount), 0) FROM Payments WHERE InvoiceID = $1) AS AmountPaid
+             FROM Invoices
+             WHERE InvoiceID = $1`,
+             [invoiceId]
+        );
+
+        if(invoiceQuery.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Invoice not found'
+            });
+        }
+        const totalAmount = parseFloat(invoiceQuery.rows[0].totalamount);
+        const currentAmountPaid = parseFloat(invoiceQuery.rows[0].amountpaid);
+        const paymentAmount = parseFloat(amount);
+        const remainingBalance = totalAmount - currentAmountPaid;
+
+        if(remainingBalance <= 0) {
+            return res.status(400).json({
+                error: 'This invoice is already fully paid!'
+            });
+        }
+
+        if(paymentAmount > remainingBalance) {
+            return res.status(400).json({
+                error: `Payment exceeds the remaining balance. Remaining amount is $${remainingBalance}`
+            });
+        }
+
         const newPayment = await pool.query(
             `INSERT INTO Payments (InvoiceID, ReceivedByUserID, Amount, Method)
              VALUES ($1, $2, $3, $4) RETURNING *`,
             [invoiceId, receivedByUserId, amount, method || 'Cash']
         );
+        if (currentAmountPaid + paymentAmount === totalAmount) {
+            await pool.query(
+                `UPDATE Invoices
+                SET InvoiceStatus = $1
+                WHERE InvoiceID = $2`,
+                ['Paid', invoiceId]
+            );
+        }else {
+            await pool.query(
+                `UPDATE Invoices
+                 SET InvoiceStatus = $1
+                 WHERE InvoiceID = $2`,
+                 ['Partially Paid', invoiceId]
+            );
+        }
+
 
         res.status(201).json({
             message: 'Payment recorded successfully',

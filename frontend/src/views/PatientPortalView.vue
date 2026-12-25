@@ -1,10 +1,8 @@
 <template>
   <div class="portal-layout" dir="rtl">
-    <!-- إضاءة خلفية هادئة بديلة عن الصورة لإبراز التأثير الزجاجي -->
     <div class="ambient-glow glow-1"></div>
     <div class="ambient-glow glow-2"></div>
 
-    <!-- القائمة الجانبية (Sidebar) -->
     <aside class="glass-sidebar">
       <div class="brand-header">
         <div class="logo-circle">
@@ -60,21 +58,45 @@
 
       <div class="sidebar-footer">
         <div class="user-greeting">
-          <div class="avatar-badge">👤</div>
+          <div class="avatar-badge">{{ isLoggedIn ? '👤' : '👋' }}</div>
           <div class="user-info">
-            <span class="welcome-label">أهلاً بك،</span>
+            <span class="welcome-label">{{ isLoggedIn ? 'أهلاً بك،' : 'وضع التصفح،' }}</span>
             <strong class="username-text">{{ displayUsername }}</strong>
           </div>
         </div>
-        <button class="logout-btn" @click="handleLogout">
+
+        <button v-if="isLoggedIn" class="logout-btn" @click="handleLogout">
           تسجيل خروج
         </button>
+        <div v-else class="guest-sidebar-actions">
+          <button class="sidebar-login-btn" @click="router.push('/login')">
+            تسجيل الدخول
+          </button>
+          <button class="sidebar-register-btn" @click="router.push('/register')">
+            إنشاء حساب
+          </button>
+        </div>
       </div>
     </aside>
 
-    <!-- المحتوى الرئيسي -->
     <main class="main-workspace">
-      <!-- التبويب الأول: المساعد الذكي لعيادة الأسنان -->
+      <!-- الشريط العلوي للضيف -->
+      <div v-if="!isLoggedIn && !guestBannerDismissed" class="guest-banner">
+        <div class="guest-banner-info">
+          <span class="guest-banner-icon">👋</span>
+          <div>
+            <strong>أهلاً بك كضيف في عيادة Smart Dental!</strong>
+            <p>يمكنك الحجز مباشرة كضيف عبر المساعد الذكي، أو تسجيل الدخول لمتابعة مواعيدك وسجلاتك وفواتيرك.</p>
+          </div>
+        </div>
+        <div class="guest-banner-actions">
+          <button class="banner-btn primary" @click="router.push('/login')">تسجيل الدخول</button>
+          <button class="banner-btn outline" @click="router.push('/register')">إنشاء حساب جديد</button>
+          <button class="banner-btn ghost" @click="guestBannerDismissed = true">المتابعة كضيف</button>
+        </div>
+      </div>
+
+      <!-- التبويب الأول: الحجز الذكي -->
       <section v-if="activeTab === 'chat'" class="glass-panel chat-container">
         <header class="panel-header">
           <div>
@@ -86,9 +108,7 @@
           <span class="status-badge">متصل الآن</span>
         </header>
 
-        <!-- صندوق الرسائل -->
         <div class="messages-area" ref="messagesContainer">
-          <!-- رسالة الترحيب الافتراضية -->
           <div class="message-wrapper bot-wrapper">
             <div class="bot-avatar">🤖</div>
             <div class="message-bubble bot-bubble">
@@ -96,7 +116,6 @@
             </div>
           </div>
 
-          <!-- سجل الرسائل التفاعلي -->
           <div
             v-for="(msg, index) in chatMessages"
             :key="index"
@@ -115,7 +134,6 @@
             </div>
           </div>
 
-          <!-- مؤشر الكتابة -->
           <div v-if="isSending" class="message-wrapper bot-wrapper">
             <div class="bot-avatar">🤖</div>
             <div class="message-bubble bot-bubble typing-indicator">
@@ -126,7 +144,6 @@
 
         <p v-if="chatError" class="error-msg">{{ chatError }}</p>
 
-        <!-- شريط الإدخال السفلي -->
         <form class="chat-input-bar" @submit.prevent="sendMessage">
           <input
             type="text"
@@ -141,67 +158,176 @@
       </section>
 
       <!-- التبويب الثاني: مواعيدي القادمة -->
-      <section v-else-if="activeTab === 'appointments'" class="glass-panel data-panel">
+      <section v-else-if="activeTab === 'appointments'" class="glass-panel data-panel scrollable-panel">
         <header class="panel-header">
           <div>
             <h1>مواعيدي القادمة</h1>
-            <p class="header-subtitle">جدول المواعيد المحجوزة الخاصة بك وحالتها</p>
+            <p class="header-subtitle">إدارة جدول مواعيدك النشطة</p>
           </div>
           <button class="action-btn" @click="activeTab = 'chat'">+ حجز موعد جديد</button>
         </header>
 
-        <div v-if="isLoadingData" class="empty-state">جاري تحميل المواعيد...</div>
-        <div v-else-if="appointments.length === 0" class="empty-state">
-          لا توجد مواعيد قادمة مسجلة حالياً. يمكنك حجز موعد فوراً عبر المساعد الذكي!
+        <div v-if="!isLoggedIn" class="guest-lookup-container">
+          <div class="guest-lookup-card">
+            <div class="lock-icon">🔍</div>
+            <h2>استعلام سريع عن موعدك (للضيوف)</h2>
+            <p>أدخل رقم الموعد ورقم الهاتف المستخدم أثناء الحجز لعرض تفاصيل موعدك فوراً.</p>
+
+            <form @submit.prevent="lookupGuestAppointment" class="guest-lookup-form">
+              <div class="lookup-inputs">
+                <input
+                  type="text"
+                  v-model="guestLookupForm.appointmentId"
+                  placeholder="رقم الموعد (مثال: 17)"
+                  required
+                  :disabled="isLookingUpGuest"
+                />
+                <input
+                  type="tel"
+                  v-model="guestLookupForm.phoneNo"
+                  placeholder="رقم الهاتف (مثال: 079xxxxxxx)"
+                  required
+                  :disabled="isLookingUpGuest"
+                />
+              </div>
+              <button type="submit" class="action-btn lookup-submit-btn" :disabled="isLookingUpGuest">
+                {{ isLookingUpGuest ? 'جاري البحث...' : 'عرض تفاصيل الموعد' }}
+              </button>
+            </form>
+
+            <p v-if="guestLookupError" class="lookup-error">{{ guestLookupError }}</p>
+
+            <div v-if="guestAppointment" class="guest-result-card">
+              <div class="guest-result-header">
+                <h3>تفاصيل الموعد #{{ guestAppointment.appointmentid }}</h3>
+                <span class="status-pill active-pill">{{ guestAppointment.appointmentstatus }}</span>
+              </div>
+              <div class="guest-result-grid">
+                <div><span>اسم المريض:</span> <strong>{{ guestAppointment.patientname }}</strong></div>
+                <div><span>الطبيب المعالج:</span> <strong>{{ guestAppointment.doctorname || '-' }}</strong></div>
+                <div><span>التاريخ:</span> <strong>{{ formatDate(guestAppointment.appointmentdate) }}</strong></div>
+                <div><span>الوقت:</span> <strong>{{ formatTime(guestAppointment.startsat) }}</strong></div>
+                <div class="full-span"><span>سبب الزيارة:</span> <strong>{{ guestAppointment.reason || '-' }}</strong></div>
+              </div>
+              <p class="guest-result-note">
+                لتعديل الموعد أو إلغائه أو متابعة فواتيرك وسجلاتك، يرجى التواصل مع الاستقبال أو تسجيل الدخول.
+              </p>
+            </div>
+
+            <div class="lookup-divider">أو لإدارة مواعيدك وتعديلها وإلغائها بنفسك</div>
+
+            <div class="guest-lock-actions">
+              <button class="banner-btn primary" @click="router.push('/login')">تسجيل الدخول</button>
+              <button class="banner-btn outline" @click="router.push('/register')">إنشاء حساب جديد</button>
+              <button class="banner-btn ghost" @click="activeTab = 'chat'">العودة للحجز كضيف</button>
+            </div>
+          </div>
         </div>
-        <div v-else class="table-wrapper">
-          <table class="glass-table">
-            <thead>
-              <tr>
-                <th>رقم الموعد</th>
-                <th>التاريخ</th>
-                <th>الوقت</th>
-                <th>الطبيب المعالج</th>
-                <th>سبب الزيارة</th>
-                <th>الحالة</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="app in appointments" :key="app.appointmentid">
-                <td>#{{ app.appointmentid }}</td>
-                <td>{{ formatDate(app.appointmentdate) }}</td>
-                <td>{{ formatTime(app.startsat) }}</td>
-                <td>{{ app.doctorname || 'د. أحمد' }}</td>
-                <td>{{ app.reason }}</td>
-                <td>
-                  <span class="status-pill" :class="app.appointmentstatus?.toLowerCase()">
-                    {{ app.appointmentstatus }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+
+        <div v-else-if="isLoadingData" class="empty-state">جاري التحميل...</div>
+
+        <div v-else>
+          <div v-if="upcomingAppointments.length === 0" class="empty-state">
+            لا توجد مواعيد قادمة مسجلة حالياً.
+          </div>
+          <div v-else class="table-wrapper">
+            <table class="glass-table">
+              <thead>
+                <tr>
+                  <th>رقم الموعد</th>
+                  <th>التاريخ</th>
+                  <th>الوقت</th>
+                  <th>الطبيب</th>
+                  <th>الحالة</th>
+                  <th>الإجراءات</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="app in upcomingAppointments" :key="app.appointmentid">
+                  <td>#{{ app.appointmentid }}</td>
+                  <td>{{ formatDate(app.appointmentdate) }}</td>
+                  <td>{{ formatTime(app.startsat) }}</td>
+                  <td>{{ app.doctorname }}</td>
+                  <td>
+                    <span class="status-pill active-pill">
+                      {{ app.appointmentstatus }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="action-buttons-wrapper" v-if="app.appointmentstatus === 'Scheduled'">
+                      <button class="reschedule-btn" @click="openRescheduleModal(app)">إعادة جدولة</button>
+                      <button class="cancel-app-btn" @click="cancelAppointment(app.appointmentid)">إلغاء</button>
+                    </div>
+                    <div v-else style="font-size: 12px; color: #ff9800; text-align: center;">
+                      غير متاح!
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div v-if="pastAppointments.length > 0" class="mt-5">
+            <h3 class="section-title">السجل التاريخي للمواعيد</h3>
+            <div class="table-wrapper">
+              <table class="glass-table warning-table">
+                <thead>
+                  <tr>
+                    <th>التاريخ</th>
+                    <th>الوقت</th>
+                    <th>الطبيب</th>
+                    <th>السبب</th>
+                    <th>الحالة النهائية</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="app in pastAppointments" :key="app.appointmentid">
+                    <td>{{ formatDate(app.appointmentdate) }}</td>
+                    <td>{{ formatTime(app.startsat) }}</td>
+                    <td>{{ app.doctorname }}</td>
+                    <td>{{ app.reason }}</td>
+                    <td>
+                      <span class="status-pill" :class="app.appointmentstatus.toLowerCase()">
+                        {{ app.appointmentstatus }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 
       <!-- التبويب الثالث: سجلاتي الطبية -->
-      <section v-else-if="activeTab === 'records'" class="glass-panel data-panel">
+      <section v-else-if="activeTab === 'records'" class="glass-panel data-panel scrollable-panel">
         <header class="panel-header">
           <div>
-            <h1>سجلاتي الطبية والخطط العلاجية</h1>
-            <p class="header-subtitle">الاطلاع على الخطط العلاجية المعتمدة والإجراءات الطبية</p>
+            <h1>سجلاتي الطبية</h1>
+            <p class="header-subtitle">الخطط العلاجية المعتمدة لجلساتك القائمة والنشطة</p>
           </div>
         </header>
 
-        <div v-if="isLoadingData" class="empty-state">جاري تحميل السجلات الطبية...</div>
-        <div v-else-if="treatmentPlans.length === 0" class="empty-state">
-          لا توجد خطط علاجية مسجلة في ملفك الطبي حتى الآن.
+        <div v-if="!isLoggedIn" class="guest-lock-state">
+          <div class="lock-icon">🦷</div>
+          <h2>سجلاتك الطبية محمية بحسابك الشخصي</h2>
+          <p>سجّل دخولك للاطلاع على خططك العلاجية وتفاصيل الجلسات الطبية السابقة.</p>
+          <div class="guest-lock-actions">
+            <button class="banner-btn primary" @click="router.push('/login')">تسجيل الدخول</button>
+            <button class="banner-btn outline" @click="router.push('/register')">إنشاء حساب جديد</button>
+            <button class="banner-btn ghost" @click="activeTab = 'chat'">العودة للحجز كضيف</button>
+          </div>
+        </div>
+
+        <div v-else-if="isLoadingData" class="empty-state">جاري التحميل...</div>
+        <div v-else-if="validTreatmentPlans.length === 0" class="empty-state">
+          لا توجد خطط علاجية لمواعيدك حتى الان.
         </div>
         <div v-else class="plans-grid">
-          <div v-for="plan in treatmentPlans" :key="plan.treatmentplanid" class="plan-card">
+          <div v-for="plan in validTreatmentPlans" :key="plan.treatmentplanid" class="plan-card">
             <div class="plan-card-header">
               <h3>{{ plan.planname }}</h3>
-              <span class="status-pill">{{ plan.planstatus }}</span>
+              <span class="status-pill active-pill">{{ plan.planstatus }}</span>
             </div>
             <ul class="plan-items-list">
               <li v-for="item in plan.items" :key="item.planItemId">
@@ -214,7 +340,7 @@
       </section>
 
       <!-- التبويب الرابع: الفواتير -->
-      <section v-else-if="activeTab === 'invoices'" class="glass-panel data-panel">
+      <section v-else-if="activeTab === 'invoices'" class="glass-panel data-panel scrollable-panel">
         <header class="panel-header">
           <div>
             <h1>الفواتير والمبالغ المستحقة</h1>
@@ -222,7 +348,18 @@
           </div>
         </header>
 
-        <div v-if="isLoadingData" class="empty-state">جاري تحميل الفواتير...</div>
+        <div v-if="!isLoggedIn" class="guest-lock-state">
+          <div class="lock-icon">💳</div>
+          <h2>الفواتير والدفعات متاحة للأعضاء فقط</h2>
+          <p>سجّل دخولك لعرض فواتيرك الصادرة وحالة الدفعات المالية الخاصة بك.</p>
+          <div class="guest-lock-actions">
+            <button class="banner-btn primary" @click="router.push('/login')">تسجيل الدخول</button>
+            <button class="banner-btn outline" @click="router.push('/register')">إنشاء حساب جديد</button>
+            <button class="banner-btn ghost" @click="activeTab = 'chat'">العودة للحجز كضيف</button>
+          </div>
+        </div>
+
+        <div v-else-if="isLoadingData" class="empty-state">جاري تحميل الفواتير...</div>
         <div v-else-if="invoices.length === 0" class="empty-state">
           لا توجد فواتير مصدرة لحسابك حالياً.
         </div>
@@ -254,6 +391,39 @@
         </div>
       </section>
     </main>
+
+    <!-- مودال إعادة جدولة الموعد -->
+    <div v-if="showRescheduleModal" class="modal-overlay">
+      <div class="glass-modal">
+        <h2>إعادة جدولة الموعد</h2>
+        <form @submit.prevent="submitReschedule" class="modal-form">
+          <div class="form-group">
+            <label>التاريخ الجديد:</label>
+            <input type="date" v-model="rescheduleForm.newDate" @change="fetchRescheduleSlots" required />
+          </div>
+
+          <div class="form-group" v-if="rescheduleForm.newDate">
+            <label>الوقت المتاح:</label>
+            <select v-model="rescheduleForm.newTime" required :disabled="isFetchingRescheduleSlots">
+              <option value="" disabled selected>
+                {{ isFetchingRescheduleSlots ? 'جاري البحث...' : 'اختر الوقت' }}
+              </option>
+              <option v-for="time in availableRescheduleSlots" :key="time" :value="time">
+                {{ time }}
+              </option>
+            </select>
+            <small v-if="availableRescheduleSlots.length === 0 && !isFetchingRescheduleSlots" class="error-msg">
+              لا توجد أوقات متاحة في هذا اليوم لِطبيبك المعالج.
+            </small>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="cancel-modal-btn" @click="showRescheduleModal = false">تراجع</button>
+            <button type="submit" class="action-btn" :disabled="!rescheduleForm.newTime">تأكيد الموعد</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -264,50 +434,82 @@ import { useRouter } from 'vue-router';
 
 const router = useRouter();
 const activeTab = ref('chat');
-
-// بيانات المستخدم المسجل دخول من الـ LocalStorage
 const currentUser = ref(null);
 const token = ref('');
-
-// متغيرات الشات الذكي
+const guestBannerDismissed = ref(false);
 const userInput = ref('');
 const isSending = ref(false);
 const chatError = ref('');
 const chatMessages = ref([]);
 const geminiHistory = ref([]);
 const messagesContainer = ref(null);
-
-// متغيرات التبويبات الأخرى
 const isLoadingData = ref(false);
 const appointments = ref([]);
 const treatmentPlans = ref([]);
 const invoices = ref([]);
+const showRescheduleModal = ref(false);
+const appointmentToReschedule = ref(null);
+const rescheduleForm = ref({ newDate: '', newTime: '' });
+const isFetchingRescheduleSlots = ref(false);
+const availableRescheduleSlots = ref([]);
+const guestLookupForm = ref({ appointmentId: '', phoneNo: '' });
+const isLookingUpGuest = ref(false);
+const guestLookupError = ref('');
+const guestAppointment = ref(null);
 
-const displayUsername = computed(() => {
-  return currentUser.value?.username || 'زائر';
+const lookupGuestAppointment = async () => {
+  guestLookupError.value = '';
+  guestAppointment.value = null;
+  isLookingUpGuest.value = true;
+  try {
+    const res = await axios.post('http://localhost:5000/api/appointments/guest-lookup', {
+      appointmentId: guestLookupForm.value.appointmentId,
+      phoneNo: guestLookupForm.value.phoneNo
+    });
+    guestAppointment.value = res.data.appointment;
+  } catch (err) {
+    guestLookupError.value = err.response?.data?.error || 'تعذر العثور على الموعد، يرجى التأكد من البيانات.';
+  } finally {
+    isLookingUpGuest.value = false;
+  }
+};
+
+const isLoggedIn = computed(() => {
+  return Boolean(token.value && currentUser.value && currentUser.value.role?.toLowerCase() === 'patient');
 });
 
-onMounted(() => {
-  const savedUser = localStorage.getItem('user');
-  const savedToken = localStorage.getItem('token');
+const displayUsername = computed(() => (isLoggedIn.value ? currentUser.value.username : 'ضيف (Guest)'));
 
-  if (savedUser) {
+const upcomingAppointments = computed(() => {
+  return appointments.value.filter(app => ['Scheduled', 'Checked-In', 'In Progress'].includes(app.appointmentstatus));
+});
+
+const pastAppointments = computed(() => {
+  return appointments.value.filter(app => ['Completed', 'Cancelled'].includes(app.appointmentstatus));
+});
+
+const validTreatmentPlans = computed(() => treatmentPlans.value);
+
+onMounted(() => {
+  const savedUser = sessionStorage.getItem('user');
+  const savedToken = sessionStorage.getItem('token');
+  if (savedUser && savedToken) {
     try {
-      currentUser.value = JSON.parse(savedUser);
-    } catch (e) {
+      const parsed = JSON.parse(savedUser);
+      if (parsed?.role?.toLowerCase() === 'patient') {
+        currentUser.value = parsed;
+        token.value = savedToken;
+      }
+    } catch {
       currentUser.value = null;
+      token.value = '';
     }
-  }
-  if (savedToken) {
-    token.value = savedToken;
   }
 });
 
 const scrollToBottom = async () => {
   await nextTick();
-  if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
-  }
+  if (messagesContainer.value) messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
 };
 
 const sendMessage = async () => {
@@ -315,75 +517,105 @@ const sendMessage = async () => {
   if (!text || isSending.value) return;
 
   chatError.value = '';
-  chatMessages.value.push({
-    sender: 'user',
-    text: text
-  });
-
+  chatMessages.value.push({ sender: 'user', text });
   userInput.value = '';
   isSending.value = true;
   await scrollToBottom();
 
   try {
     const response = await axios.post('http://localhost:5000/api/chat', {
-      userId: currentUser.value?.userId || null,
+      userId: isLoggedIn.value ? currentUser.value.userId : null,
       history: geminiHistory.value,
       message: text
     });
 
     const replyText = response.data.reply;
+    const isBooked = replyText.includes('تم تثبيت') || replyText.includes('بنجاح');
 
-    // فحص ما إذا كان الرد يتضمن تأكيد حجز لإظهار الشارة الخضراء
-    const isBooked =
-      replyText.includes('تم تثبيت') ||
-      replyText.includes('تم تأكيد') ||
-      replyText.includes('بنجاح');
-
-    chatMessages.value.push({
-      sender: 'bot',
-      text: replyText,
-      isConfirmed: isBooked
-    });
-
-    // تحديث الـ History بالصيغة المعتمدة لـ Gemini API
+    chatMessages.value.push({ sender: 'bot', text: replyText, isConfirmed: isBooked });
     geminiHistory.value.push(
-      { role: 'user', parts: [{ text: text }] },
+      { role: 'user', parts: [{ text }] },
       { role: 'model', parts: [{ text: replyText }] }
     );
   } catch (error) {
-    chatError.value =
-      error.response?.data?.error || 'حدث خطأ أثناء الاتصال بالمساعد الذكي، يرجى المحاولة مرة أخرى.';
+    chatError.value = error.response?.data?.error || 'حدث خطأ، يرجى المحاولة مرة أخرى.';
   } finally {
     isSending.value = false;
     await scrollToBottom();
   }
 };
 
+const getAuthHeaders = () => ({ headers: { Authorization: `Bearer ${token.value}` } });
+
 const switchTab = async (tabName) => {
   activeTab.value = tabName;
-  if (!token.value) return;
+  if (!isLoggedIn.value) return;
 
   isLoadingData.value = true;
-  const authHeaders = { headers: { Authorization: `Bearer ${token.value}` } };
-
   try {
     if (tabName === 'appointments') {
-      const res = await axios.get('http://localhost:5000/api/appointments', authHeaders);
+      const res = await axios.get('http://localhost:5000/api/appointments', getAuthHeaders());
       appointments.value = res.data || [];
     } else if (tabName === 'records' && currentUser.value?.userId) {
-      const res = await axios.get(
-        `http://localhost:5000/api/treatments/patient/${currentUser.value.userId}`,
-        authHeaders
-      );
+      const res = await axios.get(`http://localhost:5000/api/treatments/patient/${currentUser.value.userId}`, getAuthHeaders());
       treatmentPlans.value = res.data?.plans || [];
     } else if (tabName === 'invoices') {
-      const res = await axios.get('http://localhost:5000/api/invoices', authHeaders);
+      const res = await axios.get('http://localhost:5000/api/invoices', getAuthHeaders());
       invoices.value = res.data?.invoices || [];
     }
   } catch (err) {
-    console.error('Error fetching tab data:', err);
+    console.error('Error fetching data:', err);
   } finally {
     isLoadingData.value = false;
+  }
+};
+
+const cancelAppointment = async (id) => {
+  if (!confirm('هل أنت متأكد من رغبتك في إلغاء الموعد؟')) return;
+  try {
+    await axios.put(`http://localhost:5000/api/appointments/${id}/cancel`, {}, getAuthHeaders());
+    alert('تم إلغاء الموعد بنجاح.');
+    await switchTab('appointments');
+  } catch (err) {
+    alert(err.response?.data?.error || 'حدث خطأ أثناء الإلغاء.');
+  }
+};
+
+const openRescheduleModal = (app) => {
+  appointmentToReschedule.value = app;
+  rescheduleForm.value = { newDate: '', newTime: '' };
+  availableRescheduleSlots.value = [];
+  showRescheduleModal.value = true;
+};
+
+const fetchRescheduleSlots = async () => {
+  if (!rescheduleForm.value.newDate) return;
+  isFetchingRescheduleSlots.value = true;
+  rescheduleForm.value.newTime = '';
+  try {
+    const res = await axios.get(`http://localhost:5000/api/appointments/available-slots?date=${rescheduleForm.value.newDate}`, getAuthHeaders());
+    const docId = appointmentToReschedule.value.doctoruserid;
+    const docData = res.data.availableSlots.find(d => d.doctorId === docId);
+    availableRescheduleSlots.value = docData ? docData.freeSlots : [];
+  } catch (err) {
+    console.error('Error fetching slots:', err);
+  } finally {
+    isFetchingRescheduleSlots.value = false;
+  }
+};
+
+const submitReschedule = async () => {
+  try {
+    await axios.put(`http://localhost:5000/api/appointments/${appointmentToReschedule.value.appointmentid}/reschedule`, {
+      newDate: rescheduleForm.value.newDate,
+      newTime: rescheduleForm.value.newTime
+    }, getAuthHeaders());
+
+    alert('تمت إعادة الجدولة بنجاح.');
+    showRescheduleModal.value = false;
+    await switchTab('appointments');
+  } catch (err) {
+    alert(err.response?.data?.error || 'حدث خطأ أثناء الجدولة.');
   }
 };
 
@@ -394,16 +626,21 @@ const formatDate = (dateStr) => {
 
 const formatTime = (timeStr) => {
   if (!timeStr) return '-';
-  return new Date(timeStr).toLocaleTimeString('ar-JO', {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  return new Date(timeStr).toLocaleTimeString('ar-JO', { hour: '2-digit', minute: '2-digit' });
 };
 
 const handleLogout = () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
-  router.push('/');
+  sessionStorage.removeItem('token');
+  sessionStorage.removeItem('user');
+  currentUser.value = null;
+  token.value = '';
+  appointments.value = [];
+  treatmentPlans.value = [];
+  invoices.value = [];
+  chatMessages.value = [];
+  geminiHistory.value = [];
+  guestBannerDismissed.value = false;
+  activeTab.value = 'chat';
 };
 </script>
 
@@ -423,7 +660,6 @@ const handleLogout = () => {
   box-sizing: border-box;
 }
 
-/* إضاءة خلفية ناعمة تعزز المظهر الزجاجي بدون تشويش الصورة */
 .ambient-glow {
   position: absolute;
   border-radius: 50%;
@@ -448,12 +684,10 @@ const handleLogout = () => {
   left: -60px;
 }
 
-/* القائمة الجانبية الزجاجية */
 .glass-sidebar {
   width: 280px;
   background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 20px;
   padding: 28px 20px;
@@ -481,8 +715,6 @@ const handleLogout = () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-  flex-shrink: 0;
 }
 
 .clinic-logo {
@@ -495,7 +727,6 @@ const handleLogout = () => {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.5px;
 }
 
 .brand-text span {
@@ -525,7 +756,7 @@ const handleLogout = () => {
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s;
   text-align: right;
 }
 
@@ -539,11 +770,6 @@ const handleLogout = () => {
   background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
   color: #ffffff;
   border-color: transparent;
-  box-shadow: 0 4px 15px rgba(79, 172, 254, 0.35);
-}
-
-.nav-icon {
-  font-size: 18px;
 }
 
 .sidebar-footer {
@@ -601,7 +827,7 @@ const handleLogout = () => {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s;
 }
 
 .logout-btn:hover {
@@ -609,27 +835,190 @@ const handleLogout = () => {
   color: #ffffff;
 }
 
-/* مساحة العمل الرئيسية */
+.guest-sidebar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sidebar-login-btn {
+  flex: 1;
+  padding: 10px 8px;
+  background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-register-btn {
+  flex: 1;
+  padding: 10px 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-register-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .main-workspace {
   flex: 1;
   z-index: 2;
   display: flex;
   flex-direction: column;
+  gap: 16px;
   height: calc(100vh - 48px);
+  min-width: 0;
+}
+
+/* الشريط العلوي للضيف */
+.guest-banner {
+  background: linear-gradient(135deg, rgba(0, 242, 254, 0.14) 0%, rgba(79, 172, 254, 0.12) 100%);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(0, 242, 254, 0.35);
+  border-radius: 16px;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+}
+
+.guest-banner-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.guest-banner-icon {
+  font-size: 24px;
+}
+
+.guest-banner-info strong {
+  display: block;
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.guest-banner-info p {
+  margin: 2px 0 0 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.guest-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.banner-btn {
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  white-space: nowrap;
+}
+
+.banner-btn.primary {
+  background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+  color: #ffffff;
+  border: none;
+}
+
+.banner-btn.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 242, 254, 0.35);
+}
+
+.banner-btn.outline {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.banner-btn.outline:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.banner-btn.ghost {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.banner-btn.ghost:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* شاشة القفل للتبويبات المحمية في وضع الضيف */
+.guest-lock-state {
+  margin: auto;
+  text-align: center;
+  max-width: 480px;
+  padding: 36px 24px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+}
+
+.lock-icon {
+  font-size: 42px;
+  margin-bottom: 12px;
+}
+
+.guest-lock-state h2 {
+  margin: 0 0 10px 0;
+  font-size: 20px;
+  color: #00f2fe;
+}
+
+.guest-lock-state p {
+  margin: 0 0 22px 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.6;
+}
+
+.guest-lock-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .glass-panel {
   flex: 1;
+  min-height: 0;
   background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 20px;
   padding: 28px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.scrollable-panel {
+  overflow-y: auto;
 }
 
 .panel-header {
@@ -662,7 +1051,6 @@ const handleLogout = () => {
   font-weight: 600;
 }
 
-/* منطقة رسائل الشات */
 .messages-area {
   flex: 1;
   overflow-y: auto;
@@ -728,17 +1116,38 @@ const handleLogout = () => {
 }
 
 .booking-confirmed-badge {
-  margin-top: 12px;
-  background: rgba(105, 240, 174, 0.18);
-  border: 1px solid rgba(105, 240, 174, 0.4);
-  color: #69f0ae;
-  padding: 10px 14px;
+  margin-top: 10px;
+  padding: 6px 12px;
+  background: rgba(105, 240, 174, 0.15);
+  border: 1px solid rgba(105, 240, 174, 0.35);
   border-radius: 10px;
+  color: #69f0ae;
+  font-size: 13px;
   font-weight: 600;
-  font-size: 14px;
 }
 
-/* شريط إدخال الرسالة */
+.typing-indicator {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.typing-indicator span {
+  width: 8px;
+  height: 8px;
+  background: #00f2fe;
+  border-radius: 50%;
+  animation: bounce 1.2s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes bounce {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
 .chat-input-bar {
   display: flex;
   gap: 12px;
@@ -755,18 +1164,11 @@ const handleLogout = () => {
   color: #ffffff;
   font-family: inherit;
   font-size: 15px;
-  transition: all 0.3s ease;
-}
-
-.chat-input-bar input::placeholder {
-  color: rgba(255, 255, 255, 0.55);
 }
 
 .chat-input-bar input:focus {
   outline: none;
-  background: rgba(255, 255, 255, 0.14);
   border-color: #00f2fe;
-  box-shadow: 0 0 15px rgba(0, 242, 254, 0.2);
 }
 
 .send-btn {
@@ -776,61 +1178,10 @@ const handleLogout = () => {
   border: none;
   border-radius: 12px;
   font-family: inherit;
-  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
 }
 
-.send-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(79, 172, 254, 0.5);
-}
-
-.send-btn:disabled {
-  background: rgba(255, 255, 255, 0.18);
-  color: rgba(255, 255, 255, 0.45);
-  box-shadow: none;
-  cursor: not-allowed;
-}
-
-/* مؤشر الكتابة */
-.typing-indicator {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 14px 18px;
-}
-
-.typing-indicator span {
-  width: 8px;
-  height: 8px;
-  background: #00f2fe;
-  border-radius: 50%;
-  animation: bounce 1.3s infinite ease-in-out;
-}
-
-.typing-indicator span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.typing-indicator span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes bounce {
-  0%, 80%, 100% {
-    transform: scale(0.6);
-    opacity: 0.5;
-  }
-  40% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-/* تنسيق الجداول والتبويبات الأخرى */
 .table-wrapper {
   margin-top: 20px;
   overflow-x: auto;
@@ -842,27 +1193,92 @@ const handleLogout = () => {
   text-align: right;
 }
 
-.glass-table th,
-.glass-table td {
+.glass-table th, .glass-table td {
   padding: 14px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .glass-table th {
   color: #00f2fe;
-  font-weight: 600;
-  font-size: 14px;
   background: rgba(255, 255, 255, 0.04);
 }
 
 .status-pill {
+  display: inline-block;
+  white-space: nowrap;
   padding: 5px 12px;
   border-radius: 16px;
   font-size: 12px;
   font-weight: 600;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ccc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.active-pill {
   background: rgba(0, 242, 254, 0.15);
   color: #00f2fe;
-  border: 1px solid rgba(0, 242, 254, 0.3);
+  border-color: rgba(0, 242, 254, 0.3);
+}
+
+.action-buttons-wrapper {
+  display: flex;
+  gap: 8px;
+}
+
+.reschedule-btn {
+  padding: 6px 14px;
+  background: rgba(255, 213, 79, 0.15);
+  color: #ffd54f;
+  border: 1px solid rgba(255, 213, 79, 0.4);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reschedule-btn:hover {
+  background: #ffd54f;
+  color: #000;
+}
+
+.cancel-app-btn {
+  padding: 6px 14px;
+  background: rgba(255, 107, 107, 0.15);
+  color: #ff6b6b;
+  border: 1px solid rgba(255, 107, 107, 0.4);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancel-app-btn:hover {
+  background: #ff6b6b;
+  color: #000;
+}
+
+.mt-5 {
+  margin-top: 40px;
+}
+
+.section-title {
+  font-size: 18px;
+  margin-bottom: 15px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.warning-table th {
+  color: #aaa;
+}
+
+.empty-state {
+  margin: auto;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.65);
+  padding: 40px;
 }
 
 .action-btn {
@@ -876,36 +1292,268 @@ const handleLogout = () => {
   cursor: pointer;
 }
 
-.empty-state {
-  margin: auto;
-  text-align: center;
-  color: rgba(255, 255, 255, 0.65);
-  font-size: 16px;
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 100;
+}
+
+.glass-modal {
+  background: #0d2240;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px;
+  padding: 30px;
+  width: 400px;
+}
+
+.glass-modal h2 {
+  margin-top: 0;
+  color: #00f2fe;
+  font-size: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 10px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.form-group label {
+  font-size: 13px;
+  margin-bottom: 5px;
+  display: block;
+}
+
+.form-group input, .form-group select {
+  width: 100%;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  color: #fff;
+  font-family: inherit;
+}
+
+.form-group select option {
+  background: #0d2240;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.cancel-modal-btn {
+  padding: 8px 16px;
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  cursor: pointer;
 }
 
 .error-msg {
   color: #ff6b6b;
-  text-align: center;
-  font-size: 13px;
-  margin: 10px 0;
-  background-color: rgba(255, 107, 107, 0.15);
-  border: 1px solid rgba(255, 107, 107, 0.3);
-  padding: 10px;
-  border-radius: 8px;
+  font-size: 12px;
+  margin-top: 5px;
 }
 
-@media (max-width: 900px) {
-  .portal-layout {
-    flex-direction: column;
-    padding: 12px;
-  }
-  .glass-sidebar {
-    width: 100%;
-    box-sizing: border-box;
-  }
-  .main-workspace {
-    height: auto;
-    min-height: 75vh;
-  }
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.plan-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  transition: transform 0.3s ease, background 0.3s ease;
+}
+
+.plan-card:hover {
+  transform: translateY(-5px);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(0, 242, 254, 0.3);
+}
+
+.plan-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 12px;
+}
+
+.plan-card-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #00f2fe;
+}
+
+.plan-items-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-items-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.2);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #e0e0e0;
+}
+
+.plan-items-list li strong {
+  color: #69f0ae;
+  font-weight: 700;
+}
+
+.guest-lookup-container {
+  margin: auto;
+  width: 100%;
+  max-width: 620px;
+  padding: 16px 0;
+}
+
+.guest-lookup-card {
+  text-align: center;
+  padding: 30px 26px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+}
+
+.guest-lookup-card h2 {
+  margin: 0 0 8px 0;
+  font-size: 20px;
+  color: #00f2fe;
+}
+
+.guest-lookup-card > p {
+  margin: 0 0 20px 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.guest-lookup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lookup-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.lookup-inputs input {
+  width: 100%;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.lookup-inputs input:focus {
+  outline: none;
+  border-color: #00f2fe;
+}
+
+.lookup-submit-btn {
+  width: 100%;
+  padding: 12px;
+}
+
+.lookup-error {
+  margin: 14px 0 0 0;
+  padding: 10px 12px;
+  background: rgba(255, 107, 107, 0.15);
+  border: 1px solid rgba(255, 107, 107, 0.35);
+  border-radius: 10px;
+  color: #ff6b6b;
+  font-size: 13px;
+}
+
+.guest-result-card {
+  margin-top: 20px;
+  padding: 18px;
+  background: rgba(0, 242, 254, 0.07);
+  border: 1px solid rgba(0, 242, 254, 0.3);
+  border-radius: 14px;
+  text-align: right;
+}
+
+.guest-result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.guest-result-header h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #00f2fe;
+}
+
+.guest-result-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  font-size: 14px;
+}
+
+.guest-result-grid span {
+  color: rgba(255, 255, 255, 0.7);
+  margin-left: 6px;
+}
+
+.guest-result-grid .full-span {
+  grid-column: 1 / -1;
+}
+
+.guest-result-note {
+  margin: 14px 0 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.lookup-divider {
+  margin: 22px 0 14px 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
 }
 </style>

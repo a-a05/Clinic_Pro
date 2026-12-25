@@ -20,6 +20,20 @@ export const addAppointment = async (req, res) => {
             });
         }
 
+        const activeAppointmentsCheck = await pool.query(
+            `SELECT AppointmentID
+             FROM Appointments
+             WHERE PatientID = $1 
+             AND AppointmentStatus IN ('Scheduled', 'Checked-In', 'In Progress')`,
+             [patientId]
+        );
+
+        if (activeAppointmentsCheck.rows.length > 0) {
+            return res.status(400).json({
+                error: 'نعتذر، لديك موعد نشط حالياً. لا يمكنك حجز موعد جديد حتى انتهاء أو إلغاء موعدك الحالي.'
+            });
+        }
+
         const newAppointment = await pool.query(
             `INSERT INTO Appointments 
             (PatientID, DoctorUserID, CreatedByUserID, AppointmentDate, StartsAt, EndsAt, Reason, AppointmentStatus)
@@ -33,7 +47,7 @@ export const addAppointment = async (req, res) => {
         });
 
     } catch (err) {
-        console.error(err.message);
+        console.error('Error in addAppointment: ', err.message);
         res.status(500).json({
             error: 'An error occured while creating the appointment!'
         });
@@ -62,14 +76,19 @@ export const getAllAppointments = async (req, res) => {
         let query = `
             SELECT 
                 app.AppointmentID,
+                app.DoctorUserID,
                 app.AppointmentDate,
                 app.StartsAt,
                 app.EndsAt,
                 app.Reason,
                 app.AppointmentStatus,
+                pat.PatientID,
                 pat_peo.FirstName || ' ' || pat_peo.LastName AS PatientName,
-                doc_peo.FirstName || ' ' || doc_peo.LastName AS DoctorName
+                doc_peo.FirstName || ' ' || doc_peo.LastName AS DoctorName,
+                v.VisitID,
+                v.VisitStatus
             FROM Appointments app
+            LEFT JOIN Visits v ON app.AppointmentID = v.AppointmentID
             JOIN Patients pat ON app.PatientID = pat.PatientID 
             JOIN People pat_peo ON pat.PersonID = pat_peo.PersonID
             JOIN Users doc ON app.DoctorUserID = doc.UserID 
@@ -91,14 +110,14 @@ export const getAllAppointments = async (req, res) => {
             queryParams.push(userId);
         }else {
             query += `ORDER BY app.AppointmentDate DESC,
-                      app.StratsAt ASC`;
+                      app.StartsAt ASC`;
         }
 
         const appointments = await pool.query(query, queryParams);
         res.status(200).json(appointments.rows)
 
     }catch(err){
-        console.error(err.message);
+        console.error('Error in getAllAppointments: ', err.message);
         res.status(500).json({
             error: 'An error occured while fetching the appointments!'
         });
@@ -154,6 +173,149 @@ export const getAvailableSolts = async (req, res) => {
         console.error('Error in getAvailableSlots: ', err.message);
         res.status(500).json({
             error: 'An error occured while fetching the available slots!'
+        });
+    }
+};
+
+export const cancelAppointment = async (req, res) => {
+    try{
+        const { id } = req.params;
+        const appointmentCheck = await pool.query(
+            `SELECT AppointmentStatus 
+             FROM Appointments
+             WHERE AppointmentID = $1`,
+             [id]
+        );
+        if (appointmentCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Appointment not found!'
+            });
+        }
+        const currentStatus = appointmentCheck.rows[0].appointmentstatus;
+        if (currentStatus === 'Completed' || currentStatus === 'Cancelled' || currentStatus === 'Checked-In' || currentStatus === 'In Progress') {
+            return res.status(400).json({
+                error: `This appointment is ${currentStatus}, cannot cancel it!`
+            });
+        }
+        
+        await pool.query(`
+            UPDATE Appointments
+            SET AppointmentStatus = 'Cancelled'
+            WHERE AppointmentID = $1`,
+            [id]
+        );
+
+        res.status(200).json({
+            message: 'Appointment cancelled successfully!'
+        });
+    }catch(err){
+        console.error('Error in cancelAppointment: ', err.message);
+        res.status(500).json({
+            error: 'An error occurred while cancelling the appointment!'
+        });
+    }
+};
+
+export const rescehduleappointment = async (req, res) => {
+    try{
+        const { id } = req.params;
+        const { newDate, newTime } = req.body;
+        const startsAtDateTime = `${newDate}T${newTime}:00Z`;
+        const [hours, minutes] = newTime.split(':');
+        const endHour = String(parseInt(hours) + 1).padStart(2, '0');
+        const endsAtDateTime = `${newDate}T${endHour}:${minutes}:00Z`
+        const appointmentCheck = await pool.query (
+            `SELECT AppointmentStatus
+             FROM Appointments 
+             WHERE AppointmentID = $1`,
+             [id]
+        )
+        if(appointmentCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Appointment not found!'
+            });
+        }
+        const currentStatus = appointmentCheck.rows[0].appointmentstatus;
+        if(currentStatus === 'Completed' || currentStatus === 'Cancelled' || currentStatus === 'Checked-In' || currentStatus === 'In Progress') {
+            return res.status(400).json({
+                error: `This appointment is ${currentStatus}, cannot reschedule it!` 
+            });
+        }
+        const updateApp = await pool.query(
+            `UPDATE Appointments
+             SET AppointmentDate = $1, StartsAt = $2, EndsAt = $3, AppointmentStatus = 'Scheduled'
+             WHERE AppointmentID = $4 RETURNING *`,
+             [newDate, startsAtDateTime, endsAtDateTime, id]
+        );
+        if(updateApp.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Appointment not found!'
+            });
+        }
+        res.status(200).json({
+            message: 'Appointment rescheduled successfully!',
+            appointment: updateApp.rows[0]
+        });
+    }catch(err) {
+        console.error('Error in rescheduleAppointment: ', err.message);
+        res.status(500).json({
+            error: 'An error occurred while rescheduling the appointment'
+        });
+    }
+};
+
+export const guestLookupAppointment = async (req, res) => {
+    try {
+        const { appointmentId, phoneNo } = req.body;
+
+        if (!appointmentId || !phoneNo) {
+            return res.status(400).json({
+                error: 'يرجى إدخال رقم الموعد ورقم الهاتف معاً.'
+            });
+        }
+
+        const cleanId = parseInt(String(appointmentId).replace('#', '').trim(), 10);
+        const cleanPhone = String(phoneNo).trim();
+
+        if (isNaN(cleanId)) {
+            return res.status(400).json({
+                error: 'رقم الموعد غير صالح، يرجى إدخال الرقم بشكل صحيح (مثال: 17).'
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT
+                a.AppointmentID,
+                a.AppointmentDate,
+                a.StartsAt,
+                a.Reason,
+                a.AppointmentStatus,
+                peo_pat.FirstName || ' ' || peo_pat.LastName AS PatientName,
+                peo_doc.FirstName || ' ' || peo_doc.LastName AS DoctorName
+             FROM Appointments a
+             JOIN Patients pat ON a.PatientID = pat.PatientID
+             JOIN People peo_pat ON pat.PersonID = peo_pat.PersonID
+             LEFT JOIN Users doc_u ON a.DoctorUserID = doc_u.UserID
+             LEFT JOIN People peo_doc ON doc_u.PersonID = peo_doc.PersonID
+             WHERE a.AppointmentID = $1
+               AND TRIM(peo_pat.PhoneNo) = $2
+             LIMIT 1`,
+            [cleanId, cleanPhone]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                error: 'لم يتم العثور على موعد مطابق. تأكد من رقم الموعد ورقم الهاتف.'
+            });
+        }
+
+        res.status(200).json({
+            appointment: result.rows[0]
+        });
+    } catch (err) {
+        console.error('Error in guestLookupAppointment:', err.message);
+        res.status(500).json({
+            error: 'An error occurred while looking up the appointment!'
         });
     }
 };
